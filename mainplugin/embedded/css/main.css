@@ -1,0 +1,56 @@
+h1, h2, h3, h4, h5, h6 {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.direction-in {
+  color: #008000;
+}
+
+.direction-out {
+  color: #0000FF;
+}
+
+.result-auto-attendant {
+  color: #a4a4a4;
+}
+
+.result-connected {
+  color: #008000;
+}
+
+.result-incomplete {
+  color: #FF0000;
+}
+
+.result-message {
+  color: #0000FF;
+}
+
+.result-phone {
+  color: #a4a4a4;
+}
+
+.result-ring-group {
+  color: #a4a4a4;
+}
+
+.result-voicemail {
+  color: #008000;
+}
+
+.call-side-container {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.call-side {
+  display: flex;
+  flex-direction: column;
+
+  .name {
+    font-size: 0.8em;
+  }
+}
