@@ -41,7 +41,10 @@ type ContactsPage struct {
 	searching bool
 	searched  bool
 
-	contacts []googlecontactsfeed.GoogleContact
+	contacts         []googlecontactsfeed.GoogleContact
+	contactsLoading  bool
+	contactsLoaded   bool
+	filteredContacts []googlecontactsfeed.GoogleContact
 }
 
 type Filter struct {
@@ -141,6 +144,8 @@ func (c *ContactsPage) OnMount(ctx app.Context) {
 					c.search(ctx)
 				}
 			}
+
+			ctx.Update()
 		}
 
 		c.ready = true
@@ -235,6 +240,7 @@ func (c *ContactsPage) Render() app.UI {
 											Icon: tabler.IconOutlineRefresh,
 											Function: func(ctx app.Context) {
 												c.loadContacts(ctx)
+												c.search(ctx)
 											},
 										}),
 									blazar.ProgressBar().
@@ -251,7 +257,7 @@ func (c *ContactsPage) Render() app.UI {
 									Bad().
 									Text(c.errorMessage)
 							}),
-							app.If(c.searched, func() app.UI {
+							app.If(c.contactsLoaded, func() app.UI {
 								return app.Div().
 									Style("font-size", "0.8em").
 									Style("gap", "1em").
@@ -318,7 +324,7 @@ func (c *ContactsPage) renderContactsTable() app.UI {
 				},
 			},
 		}).
-		Rows(c.contacts).
+		Rows(c.filteredContacts).
 		PageSize(20)
 }
 
@@ -430,16 +436,20 @@ func (c *ContactsPage) setTokenAsPartOfLoginWorkflow(ctx app.Context, token oaut
 	slog.InfoContext(ctx.Context, "ContactsPage: setTokenAsPartOfLoginWorkflow: Sending snackbar message.", "Email", c.userInfo.Email)
 	blazar.SendSnackbarMessage(ctx, "snackbar-message", blazar.SnackbarMessage().Closable(true).Text("You are logged in as "+c.userInfo.Email))
 
-	err = c.loadContacts(ctx)
-	if err != nil {
-		slog.ErrorContext(ctx.Context, "ContactsPage: setTokenAsPartOfLoginWorkflow: error loading contacts.", "err", err)
-		return fmt.Errorf("failed to load contacts: %w", err)
-	}
+	// TODO: Call History for Google Voice used to load (update) the contacts here.
 
 	return nil
 }
 
 func (c *ContactsPage) loadContacts(ctx app.Context) error {
+	c.contactsLoading = true
+
+	defer func() {
+		c.contactsLoading = false
+
+		ctx.Update()
+	}()
+
 	domain := ""
 	if i := strings.Index(c.userInfo.Email, "@"); i > 0 {
 		domain = c.userInfo.Email[i+1:]
@@ -521,6 +531,8 @@ func (c *ContactsPage) loadContacts(ctx app.Context) error {
 		return strings.Compare(a.ID, b.ID)
 	})
 
+	c.contactsLoaded = true
+
 	slog.InfoContext(ctx.Context, "ContactsPage: loadContacts: contacts synced.", "lastUpdatedTime", lastUpdatedTime)
 	return nil
 }
@@ -597,29 +609,57 @@ func (c *ContactsPage) logout(ctx app.Context) {
 func (c *ContactsPage) search(ctx app.Context) {
 	slog.InfoContext(ctx.Context, "ContactsPage: search")
 
-	ctx.Dispatch(func(ctx app.Context) {
-		c.searching = true
-	})
+	c.searching = true
 
-	ctx.Async(func() {
-		if c.tokenIsExpired(ctx) {
-			slog.InfoContext(ctx.Context, "ContactsPage: search: token is expired")
-			err := c.refreshToken(ctx)
-			if err != nil {
-				slog.ErrorContext(ctx.Context, "ContactsPage: search: error", "err", err)
-				ctx.Dispatch(func(ctx app.Context) {
-					c.searching = false
-				})
-				blazar.SendSnackbarMessage(ctx, "snackbar-message", blazar.SnackbarMessage().Closable(true).Bad().Text("Error searching: "+err.Error()))
-				return
+	searchString := strings.ToLower(c.filter.Search)
+
+	c.filteredContacts = []googlecontactsfeed.GoogleContact{}
+	for _, contact := range c.contacts {
+		match := false
+		if strings.Contains(strings.ToLower(contact.Title), searchString) {
+			match = true
+		}
+		for _, email := range contact.GDEmails {
+			if strings.Contains(strings.ToLower(email.Address), searchString) {
+				match = true
+				break
 			}
 		}
+		for _, phoneNumber := range contact.GDPhoneNumbers {
+			if strings.Contains(formatPhoneNumber(phoneNumber.Value), searchString) {
+				match = true
+				break
+			}
+		}
+		if match {
+			c.filteredContacts = append(c.filteredContacts, contact)
+		}
+	}
 
-		// TODO: Load the contacts from the API.
-
-		ctx.Dispatch(func(ctx app.Context) {
-			c.searching = false
-			c.searched = true
-		})
-	})
+	c.searching = false
+	ctx.Update()
 }
+
+/* TODO: PUT CONTACT
+ctx.Async(func() {
+	if c.tokenIsExpired(ctx) {
+		slog.InfoContext(ctx.Context, "ContactsPage: search: token is expired")
+		err := c.refreshToken(ctx)
+		if err != nil {
+			slog.ErrorContext(ctx.Context, "ContactsPage: search: error", "err", err)
+			ctx.Dispatch(func(ctx app.Context) {
+				c.searching = false
+			})
+			blazar.SendSnackbarMessage(ctx, "snackbar-message", blazar.SnackbarMessage().Closable(true).Bad().Text("Error searching: "+err.Error()))
+			return
+		}
+	}
+
+	// TODO: Load the contacts from the API.
+
+	ctx.Dispatch(func(ctx app.Context) {
+		c.searching = false
+		c.searched = true
+	})
+})
+*/
