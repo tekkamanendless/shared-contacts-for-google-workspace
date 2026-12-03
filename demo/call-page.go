@@ -466,11 +466,15 @@ func (c *ContactsPage) loadContacts(ctx app.Context) error {
 		if errors.Is(err, httperror.ErrStatusForbidden) {
 			// The user does not have access to the legacy shared contacts API.
 			slog.InfoContext(ctx.Context, "ContactsPage: loadContacts: user does not have access to the legacy shared contacts API.", "err", err)
+			c.errorMessage = err.Error()
 
 			// Continue with zero contacts.
 			contacts = []googlecontactsfeed.GoogleContact{}
 		} else {
 			slog.ErrorContext(ctx.Context, "ContactsPage: loadContacts: could not get contacts.", "err", err)
+
+			blazar.SendSnackbarMessage(ctx, "snackbar-message", blazar.SnackbarMessage().Closable(true).Bad().Text("Could not get contacts: "+err.Error()))
+
 			return fmt.Errorf("failed to get contacts: %w", err)
 		}
 	}
