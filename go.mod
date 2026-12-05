@@ -1,6 +1,6 @@
 module github.com/tekkamanendless/shared-contacts-for-google-workspace
 
-go 1.26.2
+go 1.27.4
 
 require (
 	github.com/go-app-blazar/blazar v0.5.6
