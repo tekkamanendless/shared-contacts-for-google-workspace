@@ -4,7 +4,7 @@ package indexeddb
 
 import (
 	"context"
-	"encoding/xml"
+	"encoding/json/v2"
 	"fmt"
 
 	"github.com/hack-pad/hackpadfs"
@@ -23,7 +23,7 @@ func SaveContactsToIndexedDB(ctx context.Context, contacts []googlecontactsfeed.
 		OpenSearchStartIndex:   0,
 		OpenSearchItemsPerPage: len(contacts),
 	}
-	xmlContents, err := xml.Marshal(feed)
+	jsonContents, err := json.Marshal(feed)
 	if err != nil {
 		return fmt.Errorf("failed to marshal contacts: %w", err)
 	}
@@ -31,16 +31,16 @@ func SaveContactsToIndexedDB(ctx context.Context, contacts []googlecontactsfeed.
 	if err != nil {
 		return fmt.Errorf("failed to create indexedDBFS: %w", err)
 	}
-	indexedDBFS.Remove("contacts.xml")
-	f, err := hackpadfs.Create(indexedDBFS, "contacts.xml")
+	indexedDBFS.Remove("contacts.json")
+	f, err := hackpadfs.Create(indexedDBFS, "contacts.json")
 	if err != nil {
-		return fmt.Errorf("failed to open contacts.xml: %w", err)
+		return fmt.Errorf("failed to open contacts.json: %w", err)
 	}
 	defer f.Close()
 
-	_, err = hackpadfs.WriteFile(f, xmlContents)
+	_, err = hackpadfs.WriteFile(f, jsonContents)
 	if err != nil {
-		return fmt.Errorf("failed to write contacts.xml: %w", err)
+		return fmt.Errorf("failed to write contacts.json: %w", err)
 	}
 	return nil
 }
@@ -52,12 +52,12 @@ func LoadContactsFromIndexedDB(ctx context.Context) ([]googlecontactsfeed.Google
 		return nil, fmt.Errorf("failed to create indexedDBFS: %w", err)
 	}
 
-	xmlContents, err := hackpadfs.ReadFile(indexedDBFS, "contacts.xml")
+	jsonContents, err := hackpadfs.ReadFile(indexedDBFS, "contacts.json")
 	if err != nil {
-		return nil, fmt.Errorf("failed to read contacts.xml: %w", err)
+		return nil, fmt.Errorf("failed to read contacts.json: %w", err)
 	}
 	var feed googlecontactsfeed.ContactFeed
-	err = xml.Unmarshal(xmlContents, &feed)
+	err = json.Unmarshal(jsonContents, &feed)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unmarshal contacts: %w", err)
 	}
