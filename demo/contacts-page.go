@@ -413,6 +413,7 @@ func (c *ContactsPage) login(ctx app.Context, action app.Action) {
 
 			ctx.Defer(func(ctx app.Context) {
 				slog.InfoContext(ctx.Context, "ContactsPage: login: Running search after Google login.")
+				c.refreshContacts(ctx)
 				c.search(ctx)
 			})
 
