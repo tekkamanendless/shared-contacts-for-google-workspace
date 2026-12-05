@@ -1,6 +1,6 @@
 //go:build wasm
 
-package demo
+package indexeddb
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 
 const idConstant = "id-constant-1" // Change this if you want to reset the indexedDB.
 
-// SaveContactsToIndexedDB saves the contacts to the indexedDB.
+// SaveContactsToIndexedDB saves the contacts to indexedDB.
 func SaveContactsToIndexedDB(ctx context.Context, contacts []googlecontactsfeed.GoogleContact) error {
 	feed := googlecontactsfeed.ContactFeed{
 		ID:                     idConstant,
@@ -45,6 +45,7 @@ func SaveContactsToIndexedDB(ctx context.Context, contacts []googlecontactsfeed.
 	return nil
 }
 
+// LoadContactsFromIndexedDB loads the contacts from indexedDB.
 func LoadContactsFromIndexedDB(ctx context.Context) ([]googlecontactsfeed.GoogleContact, error) {
 	indexedDBFS, err := indexeddb.NewFS(ctx, "contacts", indexeddb.Options{})
 	if err != nil {

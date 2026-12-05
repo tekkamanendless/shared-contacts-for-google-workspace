@@ -1,6 +1,6 @@
 //go:build !wasm
 
-package demo
+package indexeddb
 
 import (
 	"context"

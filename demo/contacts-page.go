@@ -16,6 +16,7 @@ import (
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 	"github.com/tekkamanendless/googlecontactsfeed"
 	"github.com/tekkamanendless/httperror"
+	"github.com/tekkamanendless/shared-contacts-for-google-workspace/internal/indexeddb"
 	"golang.org/x/oauth2"
 	"google.golang.org/api/googleapi"
 	googleoauth2 "google.golang.org/api/oauth2/v2"
@@ -88,7 +89,7 @@ func (c *ContactsPage) OnMount(ctx app.Context) {
 	c.contactsSyncTime = time.Time{}
 
 	{
-		contacts, err := LoadContactsFromIndexedDB(ctx.Context)
+		contacts, err := indexeddb.LoadContactsFromIndexedDB(ctx.Context)
 		if err != nil {
 			slog.ErrorContext(ctx.Context, "ContactsPage: OnMount: error loading contacts from indexedDB.", "err", err)
 		} else {
@@ -588,7 +589,7 @@ func (c *ContactsPage) refreshContacts(ctx app.Context) error {
 	c.contactsSyncTime = lastUpdatedTime
 	slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: Got the contacts.", "contacts", len(contacts), "lastUpdatedTime", lastUpdatedTime)
 
-	err = SaveContactsToIndexedDB(ctx.Context, c.contacts)
+	err = indexeddb.SaveContactsToIndexedDB(ctx.Context, c.contacts)
 	if err != nil {
 		slog.ErrorContext(ctx.Context, "ContactsPage: refreshContacts: error saving contacts to indexedDB.", "err", err)
 	}
