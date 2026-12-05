@@ -42,6 +42,7 @@ type ContactsPage struct {
 	searched  bool
 
 	contacts         []googlecontactsfeed.GoogleContact
+	contactsSyncTime time.Time
 	contactsLoading  bool
 	contactsLoaded   bool
 	filteredContacts []googlecontactsfeed.GoogleContact
@@ -84,6 +85,22 @@ func (c *ContactsPage) OnMount(ctx app.Context) {
 	slog.InfoContext(ctx.Context, "ContactsPage: OnMount: timezone", "timezone", c.timezone)
 
 	c.contacts = []googlecontactsfeed.GoogleContact{}
+	c.contactsSyncTime = time.Time{}
+
+	{
+		contacts, err := LoadContactsFromIndexedDB(ctx.Context)
+		if err != nil {
+			slog.ErrorContext(ctx.Context, "ContactsPage: OnMount: error loading contacts from indexedDB.", "err", err)
+		} else {
+			c.contacts = contacts
+			for _, contact := range c.contacts {
+				if contact.Updated != nil && contact.Updated.After(c.contactsSyncTime) {
+					c.contactsSyncTime = *contact.Updated
+				}
+			}
+			slog.InfoContext(ctx.Context, "ContactsPage: OnMount: loaded contacts from indexedDB.", "contacts", len(c.contacts), "contactsSyncTime", c.contactsSyncTime)
+		}
+	}
 
 	ctx.Handle("ContactsPage.login", c.login)
 
@@ -129,7 +146,7 @@ func (c *ContactsPage) OnMount(ctx app.Context) {
 					slog.ErrorContext(ctx.Context, "ContactsPage: OnMount: Could not refresh token.", "err", err)
 				} else {
 					slog.InfoContext(ctx.Context, "ContactsPage: OnMount: Running initial search.")
-					c.loadContacts(ctx)
+					c.refreshContacts(ctx)
 					c.search(ctx)
 				}
 			} else {
@@ -140,7 +157,7 @@ func (c *ContactsPage) OnMount(ctx app.Context) {
 					slog.ErrorContext(ctx.Context, "ContactsPage: OnMount: Could not log in with saved token.", "err", err)
 				} else {
 					slog.InfoContext(ctx.Context, "ContactsPage: OnMount: Running initial search.")
-					c.loadContacts(ctx)
+					c.refreshContacts(ctx)
 					c.search(ctx)
 				}
 			}
@@ -235,14 +252,24 @@ func (c *ContactsPage) Render() app.UI {
 								Body(
 									blazar.Form().
 										Body().
-										Action(blazar.FormAction{
-											Name: "Refresh Contacts",
-											Icon: tabler.IconOutlineRefresh,
-											Function: func(ctx app.Context) {
-												c.loadContacts(ctx)
-												c.search(ctx)
+										Action(
+											blazar.FormAction{
+												Name: "Reload Contacts",
+												Icon: tabler.IconOutlineDownload,
+												Function: func(ctx app.Context) {
+													c.loadContacts(ctx)
+													c.search(ctx)
+												},
 											},
-										}),
+											blazar.FormAction{
+												Name: "Refresh Contacts",
+												Icon: tabler.IconOutlineRefresh,
+												Function: func(ctx app.Context) {
+													c.refreshContacts(ctx)
+													c.search(ctx)
+												},
+											},
+										),
 									blazar.ProgressBar().
 										Style("visibility", func() string {
 											if c.searching {
@@ -442,6 +469,13 @@ func (c *ContactsPage) setTokenAsPartOfLoginWorkflow(ctx app.Context, token oaut
 }
 
 func (c *ContactsPage) loadContacts(ctx app.Context) error {
+	c.contacts = []googlecontactsfeed.GoogleContact{}
+	c.contactsSyncTime = time.Time{}
+
+	return c.refreshContacts(ctx)
+}
+
+func (c *ContactsPage) refreshContacts(ctx app.Context) error {
 	c.contactsLoading = true
 
 	defer func() {
@@ -459,28 +493,35 @@ func (c *ContactsPage) loadContacts(ctx app.Context) error {
 		googlecontactsfeed.WithAccessToken(c.userToken.AccessToken),
 	)
 
-	contacts, err := contactsClient.GetContacts(ctx, googlecontactsfeed.GetContactsOptions{
+	getContactsOptions := googlecontactsfeed.GetContactsOptions{
 		MaxResults: 100_000,
-	})
+	}
+	if !c.contactsSyncTime.IsZero() {
+		getContactsOptions.UpdatedMin = googlecontactsfeed.QueryTimestamp(c.contactsSyncTime.Add(1 * time.Second))
+		slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: getContactsOptions.UpdatedMin", "updatedMin", getContactsOptions.UpdatedMin)
+	}
+	contacts, err := contactsClient.GetContacts(ctx, getContactsOptions)
 	if err != nil {
 		if errors.Is(err, httperror.ErrStatusForbidden) {
 			// The user does not have access to the legacy shared contacts API.
-			slog.InfoContext(ctx.Context, "ContactsPage: loadContacts: user does not have access to the legacy shared contacts API.", "err", err)
+			slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: user does not have access to the legacy shared contacts API.", "err", err)
 			c.errorMessage = err.Error()
 
 			// Continue with zero contacts.
 			contacts = []googlecontactsfeed.GoogleContact{}
 		} else {
-			slog.ErrorContext(ctx.Context, "ContactsPage: loadContacts: could not get contacts.", "err", err)
+			slog.ErrorContext(ctx.Context, "ContactsPage: refreshContacts: could not get contacts.", "err", err)
 
 			blazar.SendSnackbarMessage(ctx, "snackbar-message", blazar.SnackbarMessage().Closable(true).Bad().Text("Could not get contacts: "+err.Error()))
 
 			return fmt.Errorf("failed to get contacts: %w", err)
 		}
 	}
-	slog.InfoContext(ctx.Context, "ContactsPage: loadContacts: Got the contacts.", "contacts", len(contacts))
 
 	var lastUpdatedTime time.Time
+	deletedContacts := 0
+	updatedContacts := 0
+	newContacts := 0
 	for _, contact := range contacts {
 		if contact.Updated != nil {
 			if lastUpdatedTime.IsZero() || lastUpdatedTime.Before(*contact.Updated) {
@@ -492,18 +533,28 @@ func (c *ContactsPage) loadContacts(ctx app.Context) error {
 			c.contacts = slices.DeleteFunc(c.contacts, func(c googlecontactsfeed.GoogleContact) bool {
 				return c.ID == contact.ID
 			})
+			deletedContacts++
 			continue
 		}
 
-		i := slices.IndexFunc(c.contacts, func(c googlecontactsfeed.GoogleContact) bool {
-			return c.ID == contact.ID
-		})
-		if i == -1 {
+		if c.contactsSyncTime.IsZero() {
 			c.contacts = append(c.contacts, contact)
 		} else {
-			c.contacts[i] = contact
+			i := slices.IndexFunc(c.contacts, func(c googlecontactsfeed.GoogleContact) bool {
+				return c.ID == contact.ID
+			})
+			if i < 0 {
+				c.contacts = append(c.contacts, contact)
+				newContacts++
+				slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: New contact.", "contact", contact)
+			} else {
+				c.contacts[i] = contact
+				updatedContacts++
+			}
 		}
 	}
+	slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: Got the contacts.", "contacts", len(contacts), "lastUpdatedTime", lastUpdatedTime, "deletedContacts", deletedContacts, "updatedContacts", updatedContacts, "newContacts", newContacts)
+
 	slices.SortFunc(c.contacts, func(a, b googlecontactsfeed.GoogleContact) int {
 		diff := strings.Compare(a.Title, b.Title)
 		if diff != 0 {
@@ -534,10 +585,17 @@ func (c *ContactsPage) loadContacts(ctx app.Context) error {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
+	c.contactsSyncTime = lastUpdatedTime
+	slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: Got the contacts.", "contacts", len(contacts), "lastUpdatedTime", lastUpdatedTime)
+
+	err = SaveContactsToIndexedDB(ctx.Context, c.contacts)
+	if err != nil {
+		slog.ErrorContext(ctx.Context, "ContactsPage: refreshContacts: error saving contacts to indexedDB.", "err", err)
+	}
 
 	c.contactsLoaded = true
 
-	slog.InfoContext(ctx.Context, "ContactsPage: loadContacts: contacts synced.", "lastUpdatedTime", lastUpdatedTime)
+	slog.InfoContext(ctx.Context, "ContactsPage: refreshContacts: contacts synced.")
 	return nil
 }
 
