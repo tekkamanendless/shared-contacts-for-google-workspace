@@ -111,40 +111,7 @@ func main() {
 		}
 	}
 
-	router.Register(ctx,
-		router.Route{
-			Path: "/",
-			Component: func() app.Composer {
-				return &demo.Layout{}
-			},
-			Children: []router.Route{
-				{
-					Path: "/",
-					Component: func() app.Composer {
-						return &demo.IndexPage{}
-					},
-				},
-				{
-					Path: "/contacts",
-					Component: func() app.Composer {
-						return &demo.ContactsPage{}
-					},
-				},
-				{
-					Path: "/privacy",
-					Component: func() app.Composer {
-						return &demo.PrivacyPage{}
-					},
-				},
-				{
-					Path: "/terms",
-					Component: func() app.Composer {
-						return &demo.TermsPage{}
-					},
-				},
-			},
-		},
-	)
+	router.Register(ctx, demo.Routes()...)
 
 	blazarApp := blazarapp.NewApp(blazarapp.Config{
 		Name:        "Shared Contacts for Google Workspace",
