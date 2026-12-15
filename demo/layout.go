@@ -8,11 +8,11 @@ import (
 
 type Layout struct {
 	app.Compo
-	router.RouterViewComponent
+	router.LayoutComponent
 }
 
 func (c *Layout) Render() app.UI {
 	return blazar.MainLayout().
 		HeadlineText("Shared Contacts for Google Workspace").
-		Body(c.RouterView())
+		Body(c.LayoutView())
 }
