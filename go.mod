@@ -3,9 +3,9 @@ module github.com/tekkamanendless/shared-contacts-for-google-workspace
 go 1.27.4
 
 require (
-	github.com/go-app-blazar/blazar v0.7.0
+	github.com/go-app-blazar/blazar v0.7.1
 	github.com/go-app-blazar/googleoauthjs v0.1.1
-	github.com/go-app-blazar/router v0.2.2
+	github.com/go-app-blazar/router v0.2.3
 	github.com/go-app-blazar/tabler-font v0.1.2
 	github.com/hack-pad/hackpadfs v0.2.4
 	github.com/joho/godotenv v1.5.1
