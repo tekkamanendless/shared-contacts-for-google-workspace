@@ -3,9 +3,9 @@ module github.com/tekkamanendless/shared-contacts-for-google-workspace
 go 1.27.4
 
 require (
-	github.com/go-app-blazar/blazar v0.6.0
+	github.com/go-app-blazar/blazar v0.7.0
 	github.com/go-app-blazar/googleoauthjs v0.1.1
-	github.com/go-app-blazar/router v0.2.0
+	github.com/go-app-blazar/router v0.2.2
 	github.com/go-app-blazar/tabler-font v0.1.2
 	github.com/hack-pad/hackpadfs v0.2.4
 	github.com/joho/godotenv v1.5.1
@@ -34,7 +34,6 @@ require (
 	github.com/googleapis/gax-go/v2 v2.26.2 // indirect
 	github.com/hack-pad/go-indexeddb v0.3.2 // indirect
 	github.com/hack-pad/safejs v0.1.0 // indirect
-	github.com/tekkamanendless/httprequest v0.1.1 // indirect
 	github.com/tekkamanendless/restapiclient v0.2.15 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0 // indirect
@@ -49,7 +48,5 @@ require (
 	google.golang.org/grpc v1.84.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
-
-replace github.com/maxence-charriere/go-app/v11 => github.com/tekkamanendless/fork-of-maxence-charriere-go-app/v11 v11.0.0-20261117190221-c2d33e0d7417
 
 //replace github.com/go-app-blazar/blazar => ../../go-app-blazar/blazar
